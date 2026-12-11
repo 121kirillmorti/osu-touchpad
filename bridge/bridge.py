@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import errno
 import contextlib
 import json
 import logging
@@ -35,7 +36,7 @@ except ModuleNotFoundError:  # pragma: no cover
         "Запусти:  pip install -r requirements.txt"
     )
 
-VERSION = "1.1"
+VERSION = "1.2"
 # В PyInstaller-сборке (--onefile) ресурсы лежат во временной папке sys._MEIPASS.
 _BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = _BASE_DIR / "web"
@@ -488,20 +489,41 @@ async def run(args: argparse.Namespace) -> None:
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     host = args.host
-    site = web.TCPSite(runner, host, args.port, reuse_address=True)
-    try:
-        await site.start()
-    except OSError as exc:
+
+    # Если порт занят (часто остаётся висеть прошлый мост) — берём следующий свободный.
+    requested_port = args.port
+    port = requested_port
+    last_error: OSError | None = None
+    for candidate in range(requested_port, requested_port + 25):
+        try:
+            site = web.TCPSite(runner, host, candidate, reuse_address=True)
+            await site.start()
+            port = candidate
+            break
+        except OSError as exc:
+            last_error = exc
+            if exc.errno not in (errno.EADDRINUSE, errno.EACCES):
+                keyboard.close()
+                sys.exit(f"{RED}Не удалось занять порт {candidate}: {exc}{RESET}")
+    else:
         keyboard.close()
         sys.exit(
-            f"{RED}Не удалось занять порт {args.port}: {exc}{RESET}\n"
-            f"Попробуй другой порт:  --port {args.port + 1}"
+            f"{RED}Не удалось занять ни один порт "
+            f"{requested_port}–{requested_port + 24}: {last_error}{RESET}\n"
+            f"Попробуй другой порт:  --port {requested_port + 100}"
+        )
+
+    args.port = port
+    if port != requested_port:
+        print(
+            f"{YELLOW}Порт {requested_port} занят — мост взял свободный {BOLD}{port}{RESET}"
+            f"{YELLOW}.{RESET}"
         )
 
     if host in ("0.0.0.0", "::"):
-        urls = [f"http://{ip}:{args.port}" for ip in lan_addresses()]
+        urls = [f"http://{ip}:{port}" for ip in lan_addresses()]
     else:
-        urls = [f"http://{host}:{args.port}"]
+        urls = [f"http://{host}:{port}"]
 
     loop = asyncio.get_running_loop()
     discovery_transport: asyncio.DatagramTransport | None = None
@@ -513,6 +535,7 @@ async def run(args: argparse.Namespace) -> None:
             )
         except OSError as exc:
             log.warning("Автопоиск не поднялся на UDP %s: %s", args.discovery_port, exc)
+            args.no_discovery = True  # чтобы не обещать в баннере то, чего нет
 
     print_banner(args, urls, keymap)
 

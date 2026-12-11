@@ -36,7 +36,7 @@ except ModuleNotFoundError:  # pragma: no cover
         "Запусти:  pip install -r requirements.txt"
     )
 
-VERSION = "1.2"
+VERSION = "1.3"
 # В PyInstaller-сборке (--onefile) ресурсы лежат во временной папке sys._MEIPASS.
 _BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 WEB_DIR = _BASE_DIR / "web"
@@ -367,6 +367,7 @@ def make_app(router: Router, args: argparse.Namespace):
     async def info(_request: web.Request) -> web.StreamResponse:
         return web.json_response(
             {
+                "app": "osu-touchpad",
                 "version": VERSION,
                 "presses": router.presses,
                 "uptime": round(time.time() - hub.started, 1),

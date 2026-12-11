@@ -78,9 +78,11 @@ fun ConnectScreen(
         bridges = found
         scanning = false
         scanned = true
-        // единственный найденный ПК сразу подставляем в поле
-        if (address.isBlank() && found.size == 1) {
-            address = found.first().address
+        // единственный найденный ПК — сразу подключаемся, без лишних тапов
+        if (found.size == 1) {
+            val only = found.first()
+            if (address.isBlank()) address = only.address
+            if (initialAddress.isBlank()) onConnect(only.address)
         }
     }
 

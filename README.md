@@ -20,11 +20,14 @@
 
 Готовый подписанный APK лежит в [`dist/`](dist) и в [Releases](../../releases):
 
-* `osu-touchpad-1.1.apk` — release-сборка, 1.4 МБ, подписана;
-* `osu-touchpad-1.1-debug.apk` — debug, если нужен лог.
+* `osu-touchpad-1.2.apk` — release-сборка, 1.4 МБ, подписана;
+* Windows: `osu-touchpad-bridge-v1.2.exe` — мост без Python.
+
+> Ставишь поверх старой версии? Если раньше стояла 1.0 (подписана debug-ключом),
+> сначала удали её: `adb uninstall dev.kotik.osutouchpad`, потом ставь 1.2.
 
 ```bash
-adb install -r dist/osu-touchpad-1.1.apk
+adb install -r dist/osu-touchpad-1.2.apk
 ```
 
 ---

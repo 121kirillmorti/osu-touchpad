@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/osu-touchpad-${{ github.ref_name }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: out/*.apk
+
+  windows:
+    name: Windows bridge (.exe)
+    runs-on: windows-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r bridge/requirements.txt pyinstaller
+
+      - name: Build onefile exe
+        run: >
+          python -m PyInstaller --noconfirm --clean --onefile --console
+          --name osu-touchpad-bridge
+          --add-data "bridge/web;web"
+          bridge/bridge.py
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p out
+          cp dist/osu-touchpad-bridge.exe "out/osu-touchpad-bridge-${{ github.ref_name }}.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: out/*.exe
+
+  release:
+    name: Publish release
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: List assets
+        run: ls -lh assets
+
+      - name: GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "osu! touchpad ${{ github.ref_name }}"
+          generate_release_notes: true
+          files: assets/*
+          body: |
+            ## osu! touchpad ${{ github.ref_name }}
+
+            **APK** — поставь на телефон (`adb install -r ...`) или открой файл на устройстве.
+            **Windows .exe** — если собрался, запускай без Python; иначе `bridge\run.bat`.
+
+            ### Что нового
+            - Удержание клавиши: свайп вниз или долгое нажатие, тап отпускает
+            - Автопоиск ПК по UDP («Найти ПК» в приложении)
+            - Полная поддержка Linux (X11 + Wayland через uinput) и Windows
+            - Подписанный release-APK, R8, 1.4 МБ
+            - Средний пинг и джиттер в настройках, авто-отпуск клавиш

@@ -1,0 +1,9 @@
+# ПК-мост: обязательное
+aiohttp>=3.9
+pynput>=1.7.6
+
+# Необязательно, но приятно: QR-код со ссылкой прямо в терминале
+qrcode>=7.4
+
+# Linux + Wayland (на Windows/macOS не нужно, и на Windows не установится):
+#   pip install evdev
